@@ -10,6 +10,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -154,6 +155,14 @@ public final class MainActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             // Das Spiel verlässt seine eigene Seite nie.
             return !HOST.equals(request.getUrl().getHost());
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            // Android hat den Seitenprozess beendet (etwa wegen Speichermangel). Ohne diese
+            // Behandlung würde die App abstürzen; so baut sie sich neu auf und lädt den Spielstand.
+            recreate();
+            return true;
         }
 
         private WebResourceResponse notFound() {
