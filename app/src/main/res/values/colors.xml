@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dieselben Töne wie in assets/www/css/style.css -->
+    <color name="paper">#EEF2F6</color>
+    <color name="pen">#2440B3</color>
+    <color name="icon_background">#2440B3</color>
+</resources>

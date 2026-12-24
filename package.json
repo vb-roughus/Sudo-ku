@@ -1,0 +1,10 @@
+{
+  "name": "sudo-ku",
+  "private": true,
+  "type": "module",
+  "description": "Sudoku für Android mit automatisch steigender Schwierigkeit und Übungsmodus.",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "start": "node scripts/serve.mjs"
+  }
+}
