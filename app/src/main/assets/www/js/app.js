@@ -14,6 +14,7 @@ const ui = {
   levelButton: $('level-button'),
   levelText: $('level-text'),
   practice: $('practice'),
+  digitFirst: $('digit-first'),
   undo: $('undo'),
   erase: $('erase'),
   notes: $('notes'),
@@ -43,11 +44,16 @@ const state = {
   level: 1, // Stufe für das nächste neue Spiel
   auto: true, // nach jedem gelösten Rätsel eine Stufe höher
   practice: false, // Übungsmodus: Einträge grün/rot hinterlegen
+  digitFirst: false, // Eingabe: erst die Ziffer wählen, dann die Felder antippen
   solved: 0, // gelöste Rätsel insgesamt
   game: null,
 };
 
+/** "Ziffer zuerst": Der Radiergummi lässt sich wie eine zehnte Ziffer in die Hand nehmen. */
+const ERASER = 10;
+
 let selected = -1;
+let armed = 0; // bei "Ziffer zuerst": gewählte Ziffer 1–9, ERASER oder 0 für nichts
 let notesMode = false;
 let loading = true;
 let popCell = -1;
@@ -94,6 +100,19 @@ function hasProgress() {
 // In der Android-App legt die native Hülle den Spielstand zusätzlich in den App-Einstellungen ab.
 // Das übersteht auch ein hartes Beenden; localStorage bleibt als zweite Ablage (und für den Browser).
 const nativeStore = window.SudokuStore;
+
+// Leichtes Tippgefühl: in der App über die native Hülle (folgt der Systemeinstellung für
+// Berührungs-Feedback), im Browser per Vibration, wo es die gibt.
+const nativeHaptics = window.SudokuHaptics;
+
+function haptic() {
+  try {
+    if (nativeHaptics) nativeHaptics.tick();
+    else navigator.vibrate?.(8);
+  } catch {
+    // Ohne Haptik geht es auch.
+  }
+}
 
 function save() {
   const json = JSON.stringify(state);
@@ -146,6 +165,7 @@ function load() {
   state.level = clampLevel(saved.level);
   state.auto = saved.auto !== false;
   state.practice = saved.practice === true;
+  state.digitFirst = saved.digitFirst === true;
   state.solved = Number.isInteger(saved.solved) && saved.solved > 0 ? saved.solved : 0;
   if (validGame(saved.game)) {
     const g = saved.game;
@@ -177,7 +197,7 @@ function buildBoard() {
     cell.style.setProperty('--c', col);
     // Jede Handschrift kippt ein wenig – pro Feld immer gleich.
     cell.style.setProperty('--tilt', `${((i * 37) % 9) - 4}deg`);
-    cell.addEventListener('click', () => select(i));
+    cell.addEventListener('click', () => tapCell(i));
     ui.board.append(cell);
     cells.push(cell);
   }
@@ -194,7 +214,7 @@ function buildPad() {
     const left = document.createElement('span');
     left.className = 'left';
     button.append(digit, left);
-    button.addEventListener('click', () => input(d));
+    button.addEventListener('click', () => tapDigit(d));
     ui.pad.append(button);
     digitButtons.push(button);
   }
@@ -249,7 +269,7 @@ function describeCell(i, value, notes, given, mark) {
   return `${where}: leer`;
 }
 
-function fillCell(cell, value, notes, pop) {
+function fillCell(cell, value, notes, pop, hit) {
   cell.textContent = '';
   if (value) {
     const span = document.createElement('span');
@@ -262,6 +282,7 @@ function fillCell(cell, value, notes, pop) {
     for (let d = 1; d <= 9; d++) {
       const mark = document.createElement('span');
       if (notes & bit(d)) mark.textContent = d;
+      if (d === hit) mark.className = 'hit';
       grid.append(mark);
     }
     cell.append(grid);
@@ -273,6 +294,7 @@ function render() {
   const active = Boolean(g) && !loading;
   ui.app.classList.toggle('is-loading', !active);
   ui.app.classList.toggle('notes-on', notesMode);
+  ui.app.classList.toggle('digit-first', state.digitFirst);
   ui.board.classList.toggle('won', active && g.solved);
 
   const shownLevel = active ? g.level : state.level;
@@ -283,7 +305,9 @@ function render() {
   );
   ui.timer.textContent = formatTime(active ? g.elapsed : 0);
 
-  const selectedValue = active && selected >= 0 ? g.values[selected] : 0;
+  // Die Ziffer, um die es gerade geht: die gewählte ("Ziffer zuerst") oder die im gewählten Feld.
+  const armedDigit = active && armed >= 1 && armed <= 9 ? armed : 0;
+  const focusDigit = armedDigit || (active && selected >= 0 ? g.values[selected] : 0);
   const counts = new Array(10).fill(0);
 
   for (let i = 0; i < 81; i++) {
@@ -293,9 +317,10 @@ function render() {
     const given = active && isGiven(i);
     if (value) counts[value]++;
 
-    const key = `${given ? 'g' : 'u'}${value}:${notes}`;
+    const hit = focusDigit && notes & bit(focusDigit) ? focusDigit : 0;
+    const key = `${given ? 'g' : 'u'}${value}:${notes}:${hit}`;
     if (cell.dataset.key !== key) {
-      fillCell(cell, value, notes, i === popCell);
+      fillCell(cell, value, notes, i === popCell, hit);
       cell.dataset.key = key;
     }
 
@@ -305,7 +330,7 @@ function render() {
     else if (value) cls += ' user';
     if (i === selected) cls += ' sel';
     else if (selected >= 0 && peerOf[selected].has(i)) cls += ' peer';
-    if (selectedValue && value === selectedValue && i !== selected) cls += ' same';
+    if (focusDigit && value === focusDigit && i !== selected) cls += ' same';
     if (state.practice && value && !given) {
       const right = String(value) === g.solution[i];
       cls += right ? ' ok' : ' bad';
@@ -323,19 +348,28 @@ function render() {
     const button = digitButtons[d - 1];
     const left = Math.max(0, 9 - counts[d]);
     button.classList.toggle('done', active && left === 0);
+    button.classList.toggle('armed', armedDigit === d);
     button.lastElementChild.textContent = active ? left : '';
     button.setAttribute('aria-label', notesMode ? `Notiz ${d}` : `${d}, noch ${left} offen`);
+    if (state.digitFirst) button.setAttribute('aria-pressed', String(armedDigit === d));
+    else button.removeAttribute('aria-pressed');
   }
 
   const playing = active && !g.solved;
   const editable = playing && selected >= 0 && !isGiven(selected);
   ui.undo.disabled = !playing || g.history.length === 0;
-  ui.erase.disabled = !editable || (!g.values[selected] && !g.notes[selected]);
+  if (state.digitFirst) {
+    ui.erase.disabled = !playing;
+    ui.erase.setAttribute('aria-pressed', String(playing && armed === ERASER));
+  } else {
+    ui.erase.disabled = !editable || (!g.values[selected] && !g.notes[selected]);
+    ui.erase.removeAttribute('aria-pressed');
+  }
   ui.notes.disabled = !playing;
   ui.notes.setAttribute('aria-pressed', String(notesMode));
 
   ui.practice.checked = state.practice;
-  ui.app.classList.toggle('practice-off', !state.practice);
+  ui.digitFirst.checked = state.digitFirst;
 }
 
 function toast(message) {
@@ -354,10 +388,49 @@ function hideToast() {
 // Spielzüge
 // ---------------------------------------------------------------------------
 
-function select(i) {
-  if (!state.game || loading) return;
+/** Tipp auf ein Feld: wählt es aus – oder trägt bei "Ziffer zuerst" gleich die gewählte Ziffer ein. */
+function tapCell(i) {
+  const g = state.game;
+  if (!g || loading) return;
+  if (state.digitFirst && armed && !g.solved) {
+    if (armed === ERASER) wipe(i);
+    else write(i, armed);
+    return;
+  }
   selected = i;
   render();
+}
+
+/** Tipp auf eine Ziffer: trägt sie ins gewählte Feld ein – oder nimmt sie bei "Ziffer zuerst" in die Hand. */
+function tapDigit(digit) {
+  const g = state.game;
+  if (!g || loading || g.solved) return;
+  if (state.digitFirst) {
+    armed = armed === digit ? 0 : digit;
+    selected = -1;
+    haptic();
+    hideToast();
+    render();
+    return;
+  }
+  if (selected < 0) {
+    toast('Tippe zuerst auf ein Feld.');
+    return;
+  }
+  write(selected, digit);
+}
+
+function tapErase() {
+  const g = state.game;
+  if (!g || loading || g.solved) return;
+  if (state.digitFirst) {
+    armed = armed === ERASER ? 0 : ERASER;
+    selected = -1;
+    hideToast();
+    render();
+    return;
+  }
+  if (selected >= 0) wipe(selected);
 }
 
 function move(key) {
@@ -390,30 +463,27 @@ function commit(entry) {
   render();
 }
 
-function input(digit) {
+/** Trägt eine Ziffer ein (oder nimmt sie wieder weg) bzw. schaltet im Notizmodus eine Notiz um. */
+function write(i, digit) {
   const g = state.game;
-  if (!g || loading || g.solved) return;
-  if (selected < 0) {
-    toast('Tippe zuerst auf ein Feld.');
-    return;
-  }
-  if (isGiven(selected)) return;
+  if (isGiven(i)) return;
 
   const entry = [];
-  if (notesMode) {
-    if (g.values[selected]) return;
-    remember(entry, selected);
-    g.notes[selected] ^= bit(digit);
+  const asNote = notesMode;
+  if (asNote) {
+    if (g.values[i]) return;
+    remember(entry, i);
+    g.notes[i] ^= bit(digit);
   } else {
-    remember(entry, selected);
-    if (g.values[selected] === digit) {
-      g.values[selected] = 0;
+    remember(entry, i);
+    if (g.values[i] === digit) {
+      g.values[i] = 0;
     } else {
-      g.values[selected] = digit;
-      g.notes[selected] = 0;
-      popCell = selected;
+      g.values[i] = digit;
+      g.notes[i] = 0;
+      popCell = i;
       // Die Ziffer steht jetzt fest – Notizen dazu in Zeile, Spalte und Box sind überholt.
-      for (const p of PEERS[selected]) {
+      for (const p of PEERS[i]) {
         if (g.notes[p] & bit(digit)) {
           remember(entry, p);
           g.notes[p] &= ~bit(digit);
@@ -421,18 +491,19 @@ function input(digit) {
       }
     }
   }
+  haptic();
   commit(entry);
-  if (!notesMode) checkFinished();
+  if (!asNote) checkFinished();
 }
 
-function erase() {
+/** Radiert Eintrag und Notizen eines Felds. */
+function wipe(i) {
   const g = state.game;
-  if (!g || loading || g.solved || selected < 0 || isGiven(selected)) return;
-  if (!g.values[selected] && !g.notes[selected]) return;
+  if (isGiven(i) || (!g.values[i] && !g.notes[i])) return;
   const entry = [];
-  remember(entry, selected);
-  g.values[selected] = 0;
-  g.notes[selected] = 0;
+  remember(entry, i);
+  g.values[i] = 0;
+  g.notes[i] = 0;
   commit(entry);
 }
 
@@ -445,7 +516,7 @@ function undo() {
     g.values[i] = entry[k + 1];
     g.notes[i] = entry[k + 2];
   }
-  selected = entry[0];
+  selected = state.digitFirst && armed ? -1 : entry[0];
   hideToast();
   save();
   render();
@@ -461,6 +532,21 @@ function setPractice(on) {
   state.practice = on;
   save();
   render();
+  if (on) toast('Übungsmodus an: Richtige Einträge sind grün hinterlegt, falsche rot.');
+  else hideToast();
+}
+
+function setDigitFirst(on) {
+  state.digitFirst = on;
+  armed = 0;
+  selected = -1;
+  save();
+  render();
+  toast(
+    on
+      ? 'Ziffer zuerst: Wähle unten eine Ziffer und tippe dann die Felder an.'
+      : 'Feld zuerst: Tippe ein Feld an und dann die Ziffer.',
+  );
 }
 
 function checkFinished() {
@@ -484,6 +570,7 @@ function win() {
   state.level = state.auto ? Math.min(MAX_LEVEL, g.level + 1) : g.level;
   notesMode = false;
   selected = -1;
+  armed = 0;
   save();
   render();
   const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -499,6 +586,7 @@ function startGame(level) {
   state.level = level;
   state.game = null;
   selected = -1;
+  armed = 0;
   notesMode = false;
   loading = true;
   hideToast();
@@ -579,8 +667,9 @@ function tick() {
 
 function wireEvents() {
   ui.practice.addEventListener('change', () => setPractice(ui.practice.checked));
+  ui.digitFirst.addEventListener('change', () => setDigitFirst(ui.digitFirst.checked));
   ui.undo.addEventListener('click', undo);
-  ui.erase.addEventListener('click', erase);
+  ui.erase.addEventListener('click', tapErase);
   ui.notes.addEventListener('click', toggleNotes);
   ui.newGame.addEventListener('click', openNewDialog);
   ui.levelButton.addEventListener('click', openNewDialog);
@@ -618,8 +707,8 @@ function wireEvents() {
       }
       return;
     }
-    if (key >= '1' && key <= '9') input(Number(key));
-    else if (key === 'Backspace' || key === 'Delete' || key === '0') erase();
+    if (key >= '1' && key <= '9') tapDigit(Number(key));
+    else if (key === 'Backspace' || key === 'Delete' || key === '0') tapErase();
     else if (key.startsWith('Arrow')) move(key);
     else if (key === 'n' || key === 'N') toggleNotes();
     else if (key === 'u' || key === 'U') undo();

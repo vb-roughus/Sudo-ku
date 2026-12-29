@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <main class="app is-loading practice-off" id="app">
+  <main class="app is-loading" id="app">
     <header class="label">
       <div class="field">
         <span class="caption">Heft</span>
@@ -37,16 +37,17 @@
     </section>
 
     <section class="controls" aria-label="Eingabe">
-      <div class="practice">
+      <div class="switches">
         <label class="switch" for="practice">
           <input type="checkbox" id="practice" role="switch">
           <span class="track" aria-hidden="true"></span>
           <span class="switch-text">Übungsmodus</span>
         </label>
-        <p class="legend" id="legend" aria-label="Der Übungsmodus hinterlegt richtige Einträge grün und falsche rot.">
-          <span class="chip ok">richtig</span>
-          <span class="chip bad">falsch</span>
-        </p>
+        <label class="switch" for="digit-first">
+          <input type="checkbox" id="digit-first" role="switch">
+          <span class="track" aria-hidden="true"></span>
+          <span class="switch-text">Ziffer zuerst</span>
+        </label>
       </div>
 
       <div class="tools">

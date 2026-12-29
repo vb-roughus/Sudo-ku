@@ -125,6 +125,8 @@ input {
 
 button {
   touch-action: manipulation;
+  /* Kein Fokusrahmen nach einem Tipp; für die Tastatur setzen ihn die :focus-visible-Regeln wieder. */
+  outline: none;
 }
 
 [hidden] {
@@ -326,6 +328,14 @@ button.field {
   place-items: center;
 }
 
+/* Die Notiz zur Ziffer, um die es gerade geht, tritt hervor. */
+.notes .hit {
+  border-radius: 3px;
+  background: var(--marker-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .cell.peer {
   background: var(--peer);
 }
@@ -429,7 +439,7 @@ button.field {
   gap: 10px;
 }
 
-.practice {
+.switches {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -442,52 +452,6 @@ button.field {
   border-radius: 10px;
 }
 
-.legend {
-  display: grid;
-  grid-auto-flow: column;
-  gap: 6px;
-  margin: 3px 0;
-}
-
-/* Solange der Übungsmodus aus ist, bleibt die Legende blass stehen und erklärt, was er tun würde. */
-
-.chip {
-  display: inline-grid;
-  grid-auto-flow: column;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 9px 3px 7px;
-  border-radius: 6px;
-  font: 600 13px/1.2 var(--font-print);
-}
-.chip::before {
-  content: "";
-  width: 12px;
-  height: 12px;
-  background: currentColor;
-  -webkit-mask: var(--check) center / contain no-repeat;
-  mask: var(--check) center / contain no-repeat;
-}
-.chip.ok {
-  background: var(--ok);
-  color: var(--ok-ink);
-}
-.chip.bad {
-  background: var(--bad);
-  color: var(--bad-ink);
-}
-.chip.bad::before {
-  -webkit-mask-image: var(--cross);
-  mask-image: var(--cross);
-}
-
-/* Solange der Übungsmodus aus ist, bleibt die Legende blass stehen und erklärt, was er tun würde. */
-.practice-off .chip.ok,
-.practice-off .chip.bad {
-  background: var(--pencil-wash);
-  color: var(--pencil);
-}
-
 .switch {
   position: relative;
   display: inline-grid;
@@ -495,7 +459,7 @@ button.field {
   align-items: center;
   gap: 10px;
   min-height: 34px;
-  margin: 3px 12px 3px 0;
+  margin: 3px 0;
   font-weight: 600;
   cursor: pointer;
 }
@@ -640,6 +604,18 @@ button.field:focus-visible {
   opacity: 0.4;
 }
 
+/* "Ziffer zuerst": die Ziffer, die gerade in der Hand liegt. */
+.digit.armed {
+  border-color: var(--ink);
+  background: var(--marker);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  opacity: 1;
+}
+
+.digit.armed .left {
+  color: var(--ink);
+}
+
 .notes-on .digit .d {
   font: 600 20px/1.55 var(--font-print);
   color: var(--pencil);
@@ -742,7 +718,6 @@ dialog h2 {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
-  margin-right: 0;
 }
 
 .switch-wide .track {
@@ -828,19 +803,12 @@ dialog h2 {
     padding-left: 13px;
     padding-right: 13px;
   }
-  .practice {
+  .switches {
     padding-left: 8px;
     padding-right: 8px;
   }
   .switch {
     gap: 8px;
-  }
-  .legend {
-    gap: 5px;
-  }
-  .chip {
-    gap: 4px;
-    padding: 3px 7px 3px 6px;
   }
 }
 

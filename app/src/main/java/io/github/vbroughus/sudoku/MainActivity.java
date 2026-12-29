@@ -6,6 +6,7 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -66,6 +67,7 @@ public final class MainActivity extends Activity {
 
         webView.setWebViewClient(new AssetClient());
         webView.addJavascriptInterface(new Store(), "SudokuStore");
+        webView.addJavascriptInterface(new Haptics(), "SudokuHaptics");
 
         root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -182,6 +184,20 @@ public final class MainActivity extends Activity {
             if (lower.endsWith(".svg")) return "image/svg+xml";
             if (lower.endsWith(".txt")) return "text/plain";
             return "application/octet-stream";
+        }
+    }
+
+    /**
+     * Tippgefühl für das Spiel (im JavaScript als window.SudokuHaptics sichtbar).
+     * Nutzt das Berührungs-Feedback des Systems: Es braucht keine Berechtigung und bleibt
+     * still, wenn die Haptik in den Android-Einstellungen ausgeschaltet ist.
+     */
+    private final class Haptics {
+
+        @JavascriptInterface
+        public void tick() {
+            // Aufrufe aus dem JavaScript kommen nicht auf dem UI-Thread an.
+            webView.post(() -> webView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP));
         }
     }
 

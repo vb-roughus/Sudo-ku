@@ -13,6 +13,13 @@ Die App braucht keine Berechtigungen und kein Internet. Sie läuft ab Android 8.
 - **Übungsmodus**: per Schalter unter dem Feld, jederzeit während des Spiels. Solange er an
   ist, sind richtige Einträge grün und falsche rot hinterlegt, zusätzlich mit Haken und Kreuz
   in der Ecke.
+- **Feld zuerst oder Ziffer zuerst**: Üblicherweise tippst du ein Feld an und dann die Ziffer.
+  Mit dem Schalter «Ziffer zuerst» geht es umgekehrt: Ziffer wählen, dann nacheinander alle
+  Felder antippen, in die sie gehört. Ein zweiter Tipp auf ein Feld nimmt sie wieder weg, ein
+  zweiter Tipp auf die Ziffer legt sie aus der Hand. Der Radiergummi funktioniert dann genauso.
+- **Tippgefühl**: Beim Eintragen einer Ziffer oder Notiz gibt es ein leichtes haptisches
+  Feedback. Es nutzt das Berührungs-Feedback von Android und bleibt still, wenn dieses in den
+  Systemeinstellungen ausgeschaltet ist.
 - **Notizen** (Bleistift) mit automatischem Aufräumen, **Rückgängig**, **Radieren**, Stoppuhr.
 - Der Spielstand bleibt erhalten, auch wenn die App geschlossen wird.
 - Helles und dunkles Design folgen dem System; Hoch- und Querformat.
@@ -69,7 +76,7 @@ ist HTML, CSS und JavaScript ohne Abhängigkeiten und ohne Build-Schritt:
 
 ```
 app/src/main/
-├── java/…/MainActivity.java   native Hülle: WebView, Systemleisten, Spielstand-Ablage
+├── java/…/MainActivity.java   native Hülle: WebView, Systemleisten, Spielstand, Haptik
 ├── res/                        Icon, Farben, helles/dunkles Theme
 └── assets/www/
     ├── index.html
